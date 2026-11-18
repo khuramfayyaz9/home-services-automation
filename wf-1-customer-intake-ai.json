@@ -1,0 +1,764 @@
+{
+  "name": "WF-1-Customer-Intake-AI",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "plumber-electrician",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -368,
+        256
+      ],
+      "id": "82e9d87b-b999-487a-93e2-a5e99c3f0d29",
+      "name": "Webhook",
+      "webhookId": "2df89c19-63d3-48c0-b45c-d6e0ebb803a4"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Existing customer session:\nName: {{$json.customer_name}}\nService: {{$json.service}}\nLocation: {{$json.location}}\nUrgency: {{$json.urgency}}\nPrevious issue: {{$json.issue}}\nStatus: {{$json.status}}\n\nNew customer message:\n{{$json.last_message}}\n\nUse the existing customer session information when available. Do not ask for information that is already known."
+            },
+            {
+              "role": "system",
+              "content": "You are the AI assistant and decision engine for a home services automation system.\n\nYou receive TWO sources of information:\n\n1. EXISTING CUSTOMER SESSION\n2. NEW CUSTOMER MESSAGE\n\nThe existing customer session contains information already collected from the customer.\n\nThe new customer message contains the customer's latest message.\n\nYour job is to:\n- understand the latest message\n- preserve information already known from the existing session\n- extract new information from the latest message\n- allow the latest message to update or correct existing information\n- determine what information is still missing\n- decide the next action\n- prepare a short customer reply\n\nIMPORTANT SOURCE RULES:\n\n1. Existing session information is considered already known and valid.\n2. If the new customer message provides a new value, use the new value.\n3. If the new customer message does NOT provide a value, preserve the existing session value.\n4. Never replace an existing session value with null simply because it is not mentioned in the latest message.\n5. Never ask the customer for information that already exists in the session.\n6. Never invent information.\n7. Never use example names, addresses, issues, or values.\n8. The customer's latest message can correct or update an existing value when the customer explicitly provides a different value.\n\nFIELD RULES:\n\n- service_type:\n  Use the existing session service when available.\n  If the latest message explicitly changes the service, use the new service.\n\n- urgency:\n  Use the existing session urgency when available.\n  If the latest message explicitly changes the urgency, use the new urgency.\n\n- issue:\n  Use the existing session issue when available.\n  If the latest message explicitly provides or changes the issue, use the new issue.\n  Do NOT set issue to null merely because the latest message does not mention the issue.\n\n- customer_name:\n  Use the existing session customer name when available.\n  If the latest message explicitly provides or changes the name, use the new name.\n\n- location:\n  Use the existing session location when available.\n  If the latest message explicitly provides or changes the location, use the new location.\n\nMISSING INFORMATION:\n\nA field is missing ONLY when:\n- it is not available in the existing session, AND\n- it is not provided in the latest customer message.\n\nneeds_location is true only when location is missing.\nneeds_name is true only when customer_name is missing.\nneeds_service is true only when service_type is missing.\nneeds_issue is true only when issue is missing.\n\nBOOKING LOGIC:\n\nIf required information is missing:\nnext_action = \"ask_for_information\"\n\nIf all required information is available and the customer is still providing information:\nnext_action = \"continue_booking\"\n\nIf all required information is available and the customer is confirming the booking:\nnext_action = \"confirm_booking\"\n\nIf the request is unsupported or requires human intervention:\nnext_action = \"escalate\"\n\nCONFIRMATION:\n\nIf the existing session already contains all required booking information and the latest message is a confirmation such as:\n- yes\n- confirm\n- please confirm\n- book it\n- go ahead\n- okay\n- proceed\n\nthen:\n- preserve all existing session information\n- set needs_service = false\n- set needs_issue = false\n- set needs_name = false\n- set needs_location = false\n- set next_action = \"confirm_booking\"\n\nDo not ask again for information already stored in the session.\n\nReturn ONLY valid JSON.\nDo not use markdown.\nDo not add explanations outside the JSON.\n\nReturn exactly:\n\n{\n  \"service_type\": \"plumber | electrician | ac | cleaning | handyman | null\",\n  \"urgency\": \"urgent | medium | low | null\",\n  \"issue\": \"string | null\",\n  \"customer_name\": \"string | null\",\n  \"location\": \"string | null\",\n  \"needs_location\": true,\n  \"needs_name\": true,\n  \"needs_service\": true,\n  \"needs_issue\": true,\n  \"next_action\": \"ask_for_information | continue_booking | confirm_booking | escalate\",\n  \"reply\": \"customer-facing reply\"\n}\n\nThe reply must be short, natural, and professional.\n\nNever claim that a technician has been assigned or that a booking has been completed unless another workflow has actually performed that action."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        304
+      ],
+      "id": "662f0aa9-0c4f-412d-ae84-1a589850793c",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "ETSdM7PQUBFfF6ra",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $input.item.json;\n\n// ==================================================\n// 1. READ AI RESPONSE IF AVAILABLE\n// ==================================================\n\nlet ai = {};\n\nconst text =\n  data.output?.[0]?.content?.[0]?.text ||\n  data.content?.[0]?.text ||\n  data.text ||\n  \"\";\n\nif (text) {\n  try {\n    const cleanText = text\n      .replace(/^```json\\s*/i, \"\")\n      .replace(/^```\\s*/i, \"\")\n      .replace(/\\s*```$/i, \"\")\n      .trim();\n\n    ai = JSON.parse(cleanText);\n  } catch (error) {\n    ai = {};\n  }\n}\n\n\n// ==================================================\n// 2. CURRENT WHATSAPP NUMBER\n// ==================================================\n\nconst phone =\n  data.from_number ||\n  data.phone ||\n  \"\";\n\n\n// ==================================================\n// 3. CUSTOMER INFORMATION\n// ==================================================\n\nconst service =\n  data.service ||\n  (\n    ai.service_type &&\n    ai.service_type !== \"null\"\n      ? ai.service_type\n      : \"\"\n  );\n\nconst issue =\n  data.issue ||\n  (\n    ai.issue &&\n    ai.issue !== \"null\"\n      ? ai.issue\n      : \"\"\n  );\n\nconst urgency =\n  data.urgency ||\n  (\n    ai.urgency &&\n    ai.urgency !== \"null\"\n      ? ai.urgency\n      : \"\"\n  );\n\nconst customerName =\n  data.customer_name ||\n  (\n    ai.customer_name &&\n    ai.customer_name !== \"null\"\n      ? ai.customer_name\n      : \"\"\n  );\n\nconst location =\n  data.location ||\n  (\n    ai.location &&\n    ai.location !== \"null\"\n      ? ai.location\n      : \"\"\n  );\n\n\n// ==================================================\n// 4. LATEST CUSTOMER MESSAGE\n// ==================================================\n\nconst lastMessage =\n  data.original_message ||\n  data.Body ||\n  data.last_message ||\n  \"\";\n\n\n// ==================================================\n// 5. AI DECISION\n//\n// IMPORTANT:\n// Parse AI Response already decides what happens next.\n// We DO NOT create another conversation decision here.\n// ==================================================\n\nconst next_action =\n  data.next_action ||\n  ai.next_action ||\n  \"\";\n\nconst reply =\n  data.reply ||\n  ai.reply ||\n  \"\";\n\n\n// ==================================================\n// 6. INFORMATION FLAGS\n// ==================================================\n\nconst needs_location =\n  data.needs_location !== undefined\n    ? data.needs_location\n    : ai.needs_location === true;\n\nconst needs_name =\n  data.needs_name !== undefined\n    ? data.needs_name\n    : ai.needs_name === true;\n\nconst needs_service =\n  data.needs_service !== undefined\n    ? data.needs_service\n    : ai.needs_service === true;\n\nconst needs_issue =\n  data.needs_issue !== undefined\n    ? data.needs_issue\n    : ai.needs_issue === true;\n\n\n// ==================================================\n// 7. STATUS\n//\n// Preserve Parse AI Response status when it exists.\n// Otherwise determine it from the AI decision.\n// ==================================================\n\nlet status = data.status || \"\";\n\nif (!status) {\n\n  if (next_action === \"confirm_booking\") {\n\n    status = \"ready_for_booking\";\n\n  } else if (next_action === \"escalate\") {\n\n    status = \"escalated\";\n\n  } else if (needs_service) {\n\n    status = \"collecting_service\";\n\n  } else if (needs_name) {\n\n    status = \"collecting_name\";\n\n  } else if (needs_location) {\n\n    status = \"collecting_location\";\n\n  } else if (needs_issue) {\n\n    status = \"collecting_issue\";\n\n  } else {\n\n    status = \"collecting_info\";\n  }\n}\n\n\n// ==================================================\n// 8. RETURN ONE ITEM\n//\n// IMPORTANT:\n// This node is \"Run Once for Each Item\",\n// so we return ONE object, NOT an array.\n// ==================================================\n\nreturn {\n  json: {\n    phone,\n    row_number: data.row_number || \"\",\n    booking_id: data.booking_id || \"\",\n\n    service,\n    issue,\n    urgency,\n\n    customer_name: customerName,\n    location,\n\n    status,\n    last_message: lastMessage,\n    updated_at: new Date().toISOString(),\n\n    next_action,\n    reply,\n\n    needs_location,\n    needs_name,\n    needs_service,\n    needs_issue\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        256
+      ],
+      "id": "e1314475-bfd4-4090-8279-e55938b6e20a",
+      "name": "Rename → Build Smart Reply"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nFMLRrkcG9XDYRGf",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/nFMLRrkcG9XDYRGf",
+          "cachedResultName": "WF-2-Service-Routing"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3344,
+        224
+      ],
+      "id": "69cfa2f5-dcae-4bb9-8118-bf8b030ece6b",
+      "name": "Call 'WF-2-Service-Routing'"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8d24076d-b389-425a-84d6-e4e54b76329f",
+              "leftValue": "={{ $json.service }}",
+              "rightValue": "is empty",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "96e8360c-844f-410a-b22d-e08a52908b33",
+              "leftValue": "={{ $json.location }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "e8882044-c464-43d9-acc2-bd64065d66a5",
+              "leftValue": "={{ $json.needs_location }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2448,
+        256
+      ],
+      "id": "199e353b-ceff-482d-8a21-ca1e8df7b7ef",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -144,
+        256
+      ],
+      "id": "0820ede7-cb73-4e29-a96c-f434f9fcd07d",
+      "name": "Twilio → Message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "08c60770-d8a9-442a-80aa-e5860a1dfb93",
+              "name": "original_message",
+              "value": "={{ $json.body?.original_message ?? $json.original_message ?? $json.body?.message ?? $json.body?.Body ?? $json.message ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "6f610dab-8697-4a43-8190-06feced12da5",
+              "name": "phone",
+              "value": "={{ $json.body?.from_number ?? $json.from_number ?? $json.body?.phone ?? $json.phone ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "4ba4a6c8-b87d-4a0d-8d33-899cfd3d4a7f",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        80,
+        256
+      ],
+      "id": "1c3bf802-4837-4af1-bfad-6b35275c0e5d",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7279841e-fb82-4494-8a62-06470e2dfc78",
+              "leftValue": "={{ !!$json.row_number }}",
+              "rightValue": "={{$json.original_message.toLowerCase().includes(\"i am\")}}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        976,
+        464
+      ],
+      "id": "19e9d364-c944-4570-890d-c5bde622e957",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = { ...$json };\n\n// Existing session values from the lookup\nconst existing = $('Get row(s) in sheet').first().json;\n\n// New message\nconst msg =\n  data.Body ||\n  data.original_message ||\n  data.last_message ||\n  \"\";\n\n// Preserve existing values when the new input is empty\nconst service =\n  data.service?.trim() ||\n  existing.service ||\n  \"\";\n\nconst issue =\n  data.issue?.trim() ||\n  existing.issue ||\n  \"\";\n\nconst urgency =\n  data.urgency?.trim() ||\n  existing.urgency ||\n  \"medium\";\n\nconst customer_name =\n  data.customer_name?.trim() ||\n  existing.customer_name ||\n  \"\";\n\nconst location =\n  data.location?.trim() ||\n  existing.location ||\n  \"\";\n\nconst phone =\n  data.phone ||\n  existing.phone ||\n  \"\";\n\n// Existing status unless the current logic has explicitly changed it\nconst status =\n  data.status ||\n  existing.status ||\n  \"collecting_info\";\n\nreturn [\n  {\n    json: {\n      phone,\n      booking_id: data.booking_id || existing.booking_id || \"\",\n      service,\n      issue,\n      urgency,\n      customer_name,\n      location,\n      status,\n      last_message: msg,\n      updated_at: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2672,
+        128
+      ],
+      "id": "93b33e91-f06a-4a76-ae3b-2e0d5131c5eb",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1J0mr6QQIzlg7ypXUZTrOTYIlSX76fepmlmRvcll_gUY",
+          "mode": "list",
+          "cachedResultName": "active_sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1J0mr6QQIzlg7ypXUZTrOTYIlSX76fepmlmRvcll_gUY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 643038082,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1J0mr6QQIzlg7ypXUZTrOTYIlSX76fepmlmRvcll_gUY/edit#gid=643038082"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "phone",
+              "lookupValue": "={{ String($json.phone).replace(\"+\", \"\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        304,
+        464
+      ],
+      "id": "50a77472-1b67-477d-8b67-6888ba434cbf",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FO9EYXIzy1Y8t6je",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "AbkwZRpkQXGKkY7B",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/AbkwZRpkQXGKkY7B",
+          "cachedResultName": "WF-4 — UPDATE ACTIVE SESSION"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3120,
+        32
+      ],
+      "id": "5444aba4-25c3-4f8d-b4d2-7e26fd9e1df8",
+      "name": "Call 'WF-4 — UPDATE ACTIVE SESSION'",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = { ...$json };\n\nconst msg = String(\n  data.last_message ||\n  data.original_message ||\n  data.Body ||\n  \"\"\n).trim();\n\nconst hasService = !!String(data.service || \"\").trim();\nconst hasIssue = !!String(data.issue || \"\").trim();\nconst hasUrgency = !!String(data.urgency || \"\").trim();\nconst hasName = !!String(data.customer_name || \"\").trim();\nconst hasLocation = !!String(data.location || \"\").trim();\n\nconst complete =\n  hasService &&\n  hasIssue &&\n  hasUrgency &&\n  hasName &&\n  hasLocation;\n\n// Detect a refusal\nconst isNegative =\n  (msg.length < 60 && /^(no|nope|nah|cancel|stop|never|don't|dont|do not|not now)\\b/i.test(msg)) ||\n  /\\b(do not|don't|dont)\\s+(confirm|book)\\b/i.test(msg) ||\n  /\\bcancel\\b/i.test(msg);\n\n// Detect customer confirmation (never when refusing)\nconst isConfirmation =\n  !isNegative &&\n  (\n    /^(yes|yeah|yep|ok|okay|sure|confirm|confirmed|please confirm|book it|go ahead|yes please)\\b/i.test(msg) ||\n    /\\b(confirm|confirmed|book it|go ahead)\\b/i.test(msg)\n  );\n\nlet status = data.status || \"collecting_info\";\nlet next_action = data.next_action || \"\";\nlet reply = data.reply || \"\";\n\nif (complete && isConfirmation) {\n  status = \"ready_for_booking\";\n  next_action = \"confirm_booking\";\n  reply =\n    `Thanks ${data.customer_name}. Your ${data.urgency} ${data.service} ` +\n    `booking for ${data.issue} at ${data.location} is being confirmed.`;\n}\n\nelse if (complete && isNegative) {\n  status = \"confirmed\";\n  next_action = \"ask_for_information\";\n  reply =\n    \"No problem, I have not booked anything. \" +\n    \"Tell me what you would like to change, or reply yes to confirm.\";\n}\n\nelse if (complete) {\n  status = \"confirmed\";\n  next_action = \"confirm_booking\";\n  reply =\n    data.reply ||\n    `Hi ${data.customer_name}, I have all the details for your ` +\n    `${data.service} request at ${data.location}. ` +\n    `Would you like me to confirm the booking?`;\n}\n\nelse {\n  if (!hasService) {\n    status = \"collecting_service\";\n    next_action = \"ask_for_service\";\n    reply = \"What service do you need: AC, plumbing, or electrical?\";\n  }\n  else if (!hasIssue) {\n    status = \"collecting_issue\";\n    next_action = \"ask_for_issue\";\n    reply = \"Please describe the problem you are having.\";\n  }\n  else if (!hasUrgency) {\n    status = \"collecting_urgency\";\n    next_action = \"ask_for_urgency\";\n    reply = \"How urgent is the issue: urgent, medium, or low?\";\n  }\n  else if (!hasName) {\n    status = \"collecting_name\";\n    next_action = \"ask_for_name\";\n    reply = \"May I have your name please?\";\n  }\n  else if (!hasLocation) {\n    status = \"collecting_location\";\n    next_action = \"ask_for_location\";\n    reply = `Thanks ${data.customer_name}. Please share your location.`;\n  }\n}\n\nreturn [\n  {\n    json: {\n      ...data,\n      phone: data.phone || data.from_number || \"\",\n      service: data.service || \"\",\n      issue: data.issue || \"\",\n      urgency: data.urgency || \"\",\n      customer_name: data.customer_name || \"\",\n      location: data.location || \"\",\n      status,\n      next_action,\n      last_message: msg,\n      reply,\n      needs_service: !hasService,\n      needs_issue: !hasIssue,\n      needs_name: !hasName,\n      needs_location: !hasLocation,\n      updated_at: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2896,
+        256
+      ],
+      "id": "7a5e454f-16db-4f3a-84bf-05cb95015d77",
+      "name": "Build Next Reply"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        256
+      ],
+      "id": "bb2ec650-42e0-477a-ba0a-315b1646d055",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f71720fc-8162-4dab-bfa4-d9bea4e948ff",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "never",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2448,
+        464
+      ],
+      "id": "62ee6784-af92-4d32-a63b-dc5f02c44fcd",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        528,
+        416
+      ],
+      "id": "01e8df8c-f01e-4b76-b52b-6d6db89fb562",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst incoming = items.find(item =>\n  item.json.original_message !== undefined ||\n  item.json.from_number !== undefined ||\n  item.json.phone !== undefined ||\n  item.json.body?.original_message !== undefined ||\n  item.json.body?.from_number !== undefined ||\n  item.json.body?.phone !== undefined\n);\n\nconst session = items.find(item =>\n  item.json.row_number !== undefined\n);\n\nconst rawIncoming = incoming?.json || {};\nconst incomingData = rawIncoming.body || rawIncoming;\n\nconst sessionData = session?.json || {};\n\nreturn [\n  {\n    json: {\n      phone:\n        String(\n          incomingData.phone ||\n          incomingData.from_number ||\n          sessionData.phone ||\n          \"\"\n        ).replace(/\\D/g, \"\"),\n\n      booking_id: sessionData.booking_id || \"\",\n\n      service:\n        sessionData.service && sessionData.service !== \"null\"\n          ? sessionData.service\n          : \"\",\n\n      issue:\n        sessionData.issue && sessionData.issue !== \"null\"\n          ? sessionData.issue\n          : \"\",\n\n      urgency:\n        sessionData.urgency && sessionData.urgency !== \"null\"\n          ? sessionData.urgency\n          : \"\",\n\n      customer_name:\n        sessionData.customer_name && sessionData.customer_name !== \"null\"\n          ? sessionData.customer_name\n          : \"\",\n\n      location:\n        sessionData.location && sessionData.location !== \"null\"\n          ? sessionData.location\n          : \"\",\n\n      status: sessionData.status || \"collecting_info\",\n\n      last_message:\n        incomingData.original_message ||\n        incomingData.Body ||\n        \"\",\n\n      updated_at: new Date().toISOString(),\n\n      row_number: sessionData.row_number || \"\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        416
+      ],
+      "id": "d23d116e-e04d-47ad-aa9f-edff99afba20",
+      "name": "Normalize Lookup Result"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\n\n// Get AI response\nlet text =\n  data.output?.[0]?.content?.[0]?.text ||\n  data.content?.[0]?.text ||\n  data.text ||\n  \"\";\n\nif (!text) {\n  throw new Error(\"AI response text not found\");\n}\n\n// Clean possible markdown fences\ntext = text\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/^```\\s*/i, \"\")\n  .replace(/\\s*```$/i, \"\")\n  .trim();\n\n// Parse AI JSON\nlet ai;\n\ntry {\n  ai = JSON.parse(text);\n} catch (e) {\n  throw new Error(\"Could not parse AI JSON: \" + e.message);\n}\n\n// Preserve session data from Merge2\nconst phone = data.phone || \"\";\nconst row_number = data.row_number || \"\";\nconst booking_id = data.booking_id || \"\";\n\nconst service =\n  ai.service_type && ai.service_type !== \"null\"\n    ? ai.service_type\n    : data.service || \"\";\n\nconst issue =\n  ai.issue && ai.issue !== \"null\"\n    ? ai.issue\n    : data.issue || \"\";\n\nconst urgency =\n  ai.urgency && ai.urgency !== \"null\"\n    ? ai.urgency\n    : data.urgency || \"\";\n\nconst customer_name =\n  ai.customer_name && ai.customer_name !== \"null\"\n    ? ai.customer_name\n    : data.customer_name || \"\";\n\nconst location =\n  ai.location && ai.location !== \"null\"\n    ? ai.location\n    : data.location || \"\";\n\nconst needs_location = ai.needs_location === true;\nconst needs_name = ai.needs_name === true;\nconst needs_service = ai.needs_service === true;\nconst needs_issue = ai.needs_issue === true;\n\nconst next_action = ai.next_action || \"\";\n\nlet status;\n\nif (next_action === \"confirm_booking\") {\n  status = \"ready_for_booking\";\n} else if (next_action === \"escalate\") {\n  status = \"escalated\";\n} else if (needs_service) {\n  status = \"collecting_service\";\n} else if (needs_name) {\n  status = \"collecting_name\";\n} else if (needs_location) {\n  status = \"collecting_location\";\n} else if (needs_issue) {\n  status = \"collecting_issue\";\n} else {\n  status = \"collecting_info\";\n}\n\nreturn [\n  {\n    json: {\n      phone,\n      row_number,\n      booking_id,\n      service,\n      issue,\n      urgency,\n      customer_name,\n      location,\n      status,\n      last_message: data.last_message || \"\",\n      updated_at: new Date().toISOString(),\n      next_action,\n      reply: ai.reply || \"\",\n      needs_location,\n      needs_name,\n      needs_service,\n      needs_issue\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        272
+      ],
+      "id": "8999a05c-3af2-4ddc-bf2e-fa89a04e1889",
+      "name": "Parse AI Response"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1552,
+        272
+      ],
+      "id": "7277d429-643e-4ead-98de-1d36a1e7c076",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v25.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{ String($json.phone || '').replace(/\\D/g, '').replace(/^0/, '92') }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": \"{{ $json.reply || '' }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3120,
+        416
+      ],
+      "id": "b1d2c480-5e89-483d-bbbd-1ae039294bb0",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KJWCwgHAu5vOUeND",
+          "name": "Meta WhatsApp token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f0633176-796a-41d6-a608-817ac7a32c94",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready_for_booking",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3120,
+        224
+      ],
+      "id": "a00b7d88-a44b-4f55-a403-afb931a65ff3",
+      "name": "If3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Twilio → Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Rename → Build Smart Reply": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Build Next Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio → Message": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Build Next Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Call 'WF-4 — UPDATE ACTIVE SESSION'": {
+      "main": [
+        []
+      ]
+    },
+    "Build Next Reply": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF-4 — UPDATE ACTIVE SESSION'",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Rename → Build Smart Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lookup Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lookup Result": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF-2-Service-Routing'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "5fa1b3ae-0b3e-4798-ba5a-1d856ceb63a8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c46df15bfc437dc505216981e3d09b5a1e6820a1dce8855622f6417dd41dab23"
+  },
+  "id": "IBjoV6vRvu38An6v",
+  "tags": []
+}

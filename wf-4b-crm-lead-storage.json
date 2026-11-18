@@ -1,0 +1,244 @@
+{
+  "name": "WF-4 — UPDATE ACTIVE SESSION",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "efd6fbef-4148-499c-94f8-0581c46937ec",
+      "name": "When Executed by Another Workflow",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1f2c0b28-83bc-4c3f-8d25-171f8464e891",
+              "name": "phone",
+              "value": "={{$json.phone}}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "id": "46571fa5-8334-4449-8afd-da14c877cf5a",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1J0mr6QQIzlg7ypXUZTrOTYIlSX76fepmlmRvcll_gUY",
+          "mode": "list",
+          "cachedResultName": "active_sessions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1J0mr6QQIzlg7ypXUZTrOTYIlSX76fepmlmRvcll_gUY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 643038082,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1J0mr6QQIzlg7ypXUZTrOTYIlSX76fepmlmRvcll_gUY/edit#gid=643038082"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "issue": "={{ $json.status === 'ready_for_booking' ? '' : $json.issue }}",
+            "urgency": "={{ $json.status === 'ready_for_booking' ? '' : $json.urgency }}",
+            "customer_name": "={{ $json.status === 'ready_for_booking' ? '' : $json.customer_name }}",
+            "phone": "={{ Number(String($json.phone).replace('+', '')) }}",
+            "location": "={{ $json.status === 'ready_for_booking' ? '' : $json.location }}",
+            "status": "={{ $json.status === 'ready_for_booking' ? 'booked' : $json.status }}",
+            "service": "={{ $json.status === 'ready_for_booking' ? '' : $json.service }}",
+            "row_number": 0,
+            "updated_at": "={{$json.updated_at}}",
+            "last_message": "={{$json.last_message}}"
+          },
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking_id",
+              "displayName": "booking_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "service",
+              "displayName": "service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "issue",
+              "displayName": "issue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_message",
+              "displayName": "last_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "19cda8c8-3156-4b6d-9e64-968c345d28ff",
+      "name": "Append or update row in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FO9EYXIzy1Y8t6je",
+          "name": "Google Sheets account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "edae7e73-c5a7-4935-b8e9-af44b91bbba6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c46df15bfc437dc505216981e3d09b5a1e6820a1dce8855622f6417dd41dab23"
+  },
+  "id": "AbkwZRpkQXGKkY7B",
+  "tags": []
+}

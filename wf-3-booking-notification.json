@@ -1,0 +1,309 @@
+{
+  "name": "WF-3-Booking-Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "7cea58c0-2ced-46d4-9a4e-925d284d15c0",
+      "name": "When Executed by Another Workflow",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst booking = {\n  booking_id: `JOB-${Date.now()}`,\n  service: data.service,\n  issue: data.issue,\n  urgency: data.urgency,\n  customer_name: data.customer_name || \"\",\n  phone: data.phone || \"\",\n  location: data.location || \"\",\n  status: \"booked\",\n\n  // Preserve the active_sessions row from WF-1\n  row_number: data.row_number || \"\",\n\n  created_at: new Date().toISOString()\n};\n\nreturn [{ json: booking }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "a7be318c-6326-42a6-be66-e367b8d34393",
+      "name": "Prepare Booking Data"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL",
+        "subject": "=New Service Booking – {{$json.service}}",
+        "message": "=New service request received.<br><br>\n\n<b>Service:</b> {{$json.service}}<br>\n<b>Urgency:</b> {{$json.urgency}}<br>\n<b>Issue:</b> {{$json.issue}}<br><br>\n\n<b>Customer:</b> {{$json.customer_name}}<br>\n<b>Phone:</b> {{$json.phone}}<br>\n<b>Location:</b> {{$json.location}}<br><br>\n\nPlease check the system for details.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "be978995-4c12-453f-a4e0-fab354fb26bf",
+      "name": "Send a message",
+      "webhookId": "2bf917c3-3809-4b24-a2b5-0f1811ec1eb3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "kIEQ59WBngxz0Lrw",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_EMAIL",
+          "mode": "list",
+          "cachedResultName": "YOUR_EMAIL"
+        },
+        "additionalFields": {
+          "location": "={{ $('Prepare Booking Data').item.json.location }}",
+          "summary": "={{ $('Prepare Booking Data').item.json.service }} - {{ $('Prepare Booking Data').item.json.customer_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        -16
+      ],
+      "id": "1e66368d-ecba-4fb4-b56a-16fdf86bbed9",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "Fqy2xoBKY27FFBOi",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b63a5bb1-97e3-4222-b263-21be396ed7a4",
+              "name": "service",
+              "value": "={{$node[\"When Executed by Another Workflow\"].json.service}}",
+              "type": "string"
+            },
+            {
+              "id": "33b3c4e1-f9c0-4d62-95da-4d4da43c6b3d",
+              "name": "issue",
+              "value": "={{$node[\"When Executed by Another Workflow\"].json.issue}}",
+              "type": "string"
+            },
+            {
+              "id": "54bf9f52-1c2f-4577-9697-a71b70bad15b",
+              "name": "customer_name",
+              "value": "={{$node[\"Prepare Booking Data\"].json.customer_name}}",
+              "type": "string"
+            },
+            {
+              "id": "4852d295-5be6-47da-9bf7-3199ce603f21",
+              "name": "phone",
+              "value": "={{$node[\"Prepare Booking Data\"].json.phone}}",
+              "type": "string"
+            },
+            {
+              "id": "b2786299-b409-478f-87b9-8e5ab16690e9",
+              "name": "location",
+              "value": "={{$node[\"Prepare Booking Data\"].json.location}}",
+              "type": "string"
+            },
+            {
+              "id": "2dd96d8e-e2c1-4b5d-9627-ba1ee8130ee3",
+              "name": "status",
+              "value": "={{$node[\"Prepare Booking Data\"].json.status}}",
+              "type": "string"
+            },
+            {
+              "id": "4c7a3ace-6961-4e50-91bb-a91e740967f6",
+              "name": "created_at",
+              "value": "={{$node[\"Prepare Booking Data\"].json.created_at}}",
+              "type": "string"
+            },
+            {
+              "id": "a50a586f-5ad1-44c5-bff1-b027b5a779d4",
+              "name": "calendar_event_id",
+              "value": "={{ $node[\"Create an event\"].json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "3de7d3bd-455e-47d0-9086-c1114ea807bf",
+              "name": "urgency",
+              "value": "={{$node[\"When Executed by Another Workflow\"].json.urgency}}",
+              "type": "string"
+            },
+            {
+              "id": "5e6cb757-847e-4d4e-b0e2-0042b2e20778",
+              "name": "booking_id",
+              "value": "={{$node[\"Prepare Booking Data\"].json.booking_id}}",
+              "type": "string"
+            },
+            {
+              "id": "27d24bda-a34e-4976-9ff4-6a70ac9c783c",
+              "name": "row_number",
+              "value": "={{ $node[\"Prepare Booking Data\"].json.row_number }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        -16
+      ],
+      "id": "87593dab-fb47-4ba4-a71d-9970b62cbd11",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "Iccl2OwVhbFMNgkU",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Iccl2OwVhbFMNgkU",
+          "cachedResultName": "WF-4 — CRM / LEAD STORAGE"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        -16
+      ],
+      "id": "7547b2fc-cca5-4d2e-940a-ba2f1af56939",
+      "name": "Call 'WF-4 — CRM / LEAD STORAGE'"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v25.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"YOUR_PHONE_NUMBER\",\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": \"New {{ $json.service }} job ({{ $json.urgency }}) for {{ ({plumber:''PLUMBER_NAME'', electrician:''ELECTRICIAN_NAME'n', ac:''AC_TECHNICIAN_NAME''})[$json.service] || 'technician' }}\\nCustomer: {{ $json.customer_name }}\\nPhone: {{ $json.phone }}\\nIssue: {{ $json.issue }}\\nLocation: {{ $json.location }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        848,
+        240
+      ],
+      "id": "5f1ad5bf-d698-43dd-a260-c9ef709256b5",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KJWCwgHAu5vOUeND",
+          "name": "Meta WhatsApp token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Booking Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Booking Data": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF-4 — CRM / LEAD STORAGE'",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "418bc38d-bc0d-4a67-b0d3-f38f37e7c825",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c46df15bfc437dc505216981e3d09b5a1e6820a1dce8855622f6417dd41dab23"
+  },
+  "id": "S19g4g8F19DV50lg",
+  "tags": []
+}

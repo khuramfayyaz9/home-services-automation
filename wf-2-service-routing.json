@@ -1,0 +1,398 @@
+{
+  "name": "WF-2-Service-Routing",
+  "nodes": [
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "606b4b6f-2bd8-4bd2-8940-5df92cc8988c",
+                    "leftValue": "={{$json.service}}",
+                    "rightValue": "=electrician",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "4ae5b0ed-ea6d-4c7c-a50c-ba00de728340",
+                    "leftValue": "={{$json.service}}",
+                    "rightValue": "ac",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b28f1221-59ac-4ed3-85cd-6d4e3f567f63",
+                    "leftValue": "={{$json.service}}",
+                    "rightValue": "plumber",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        64
+      ],
+      "id": "7340cd69-6113-4490-9453-7e66cc564006",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        80
+      ],
+      "id": "568fdbcf-6aa8-454d-989a-8cefbf59ce51",
+      "name": "When Executed by Another Workflow",
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "S19g4g8F19DV50lg",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/S19g4g8F19DV50lg",
+          "cachedResultName": "WF-3-Booking-Notification"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1344,
+        80
+      ],
+      "id": "5e9e948e-4283-4cb0-8690-65db54b40f8b",
+      "name": "Call 'WF-3-Booking-Notification'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        -112
+      ],
+      "id": "c86e2c74-2ce9-43d4-94ce-c061337391e5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        80
+      ],
+      "id": "1da109ce-5fa5-421e-8c4d-d6c12bebebca",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        272
+      ],
+      "id": "33eeae83-5b8a-4a1c-9ff7-caa25b9e5be7",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd36cbe6-4f40-49d7-a2b9-ce5afc169740",
+              "name": "service",
+              "value": "={{$json.service}}",
+              "type": "string"
+            },
+            {
+              "id": "2e1a255c-07f5-42fe-9e86-804cfa973523",
+              "name": "issue",
+              "value": "={{$json.issue}}",
+              "type": "string"
+            },
+            {
+              "id": "5e1c6dca-1200-494b-8916-04adacbcf3d7",
+              "name": "urgency",
+              "value": "={{$json.urgency}}",
+              "type": "string"
+            },
+            {
+              "id": "49c8b54e-17dc-43dd-b4f0-1ff675548298",
+              "name": "customer_name",
+              "value": "={{$json.customer_name}}",
+              "type": "string"
+            },
+            {
+              "id": "8003c478-8d8f-462d-a9da-7fd42a3c8326",
+              "name": "phone ",
+              "value": "={{$json.phone}}",
+              "type": "string"
+            },
+            {
+              "id": "42533f2e-15df-4031-8191-0599ae8d2dcb",
+              "name": "location",
+              "value": "={{$json.location}}",
+              "type": "string"
+            },
+            {
+              "id": "988a8103-a11b-45d7-a5ca-bed6f18c505d",
+              "name": "status",
+              "value": "booked",
+              "type": "string"
+            },
+            {
+              "id": "c37492ca-4a38-4fab-887f-0fd87b2ffa1a",
+              "name": "created_at",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        80
+      ],
+      "id": "e54b0460-1ec9-4925-a850-ed8506c011d8",
+      "name": "Edit Fields3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = { ...$json };\n\n// Clean malformed phone key\nlet phone = String(\n  data.phone || data[\"phone \"] || \"\"\n)\n  .trim()\n  .replace(/\\s+/g, \"\");\n\ndelete data[\"phone \"];\n\n// Normalize Pakistani local numbers\nif (phone.startsWith(\"0\")) {\n  phone = \"+92\" + phone.slice(1);\n}\n\n// Service: trust the chosen service, guess only if it is not valid\nlet service = String(\n  data.service ||\n  data.service_type ||\n  \"\"\n).toLowerCase().trim();\n\nconst allowed = [\"ac\", \"plumber\", \"electrician\"];\n\nif (!allowed.includes(service)) {\n  const combined = `${service} ${data.issue || \"\"}`.toLowerCase();\n\n  if (/\\b(ac|cooling|air conditioner)\\b/.test(combined)) {\n    service = \"ac\";\n  } else if (/\\b(pipe\\w*|leak\\w*|water|tap|plumb\\w*)\\b/.test(combined)) {\n    service = \"plumber\";\n  } else if (/\\b(wire|wiring|electric\\w*|switch\\w*)\\b/.test(combined)) {\n    service = \"electrician\";\n  } else {\n    service = \"unknown\";\n  }\n}\n\n// Booking ID: keep existing, create only if missing\nconst booking_id =\n  data.booking_id ||\n  `BK-${Date.now()}`;\n\nreturn [\n  {\n    json: {\n      ...data,\n      booking_id,\n      service,\n      issue: data.issue || \"\",\n      urgency: String(data.urgency || \"medium\").toLowerCase(),\n      customer_name: data.customer_name || \"\",\n      phone,\n      location: data.location || \"\",\n      status: \"booked\",\n      created_at: data.created_at || new Date().toISOString()\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        80
+      ],
+      "id": "8f459608-50b1-4b2a-8bed-e3733c445f3d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        80
+      ],
+      "id": "602d62b6-23b1-4605-a2f2-9a3bb0b8cefb",
+      "name": "Edit Fields4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields4": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF-3-Booking-Notification'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "8bca0026-e013-4180-8155-ec46f2b9ea2f",
+  "meta": {
+    "instanceId": "c46df15bfc437dc505216981e3d09b5a1e6820a1dce8855622f6417dd41dab23"
+  },
+  "id": "nFMLRrkcG9XDYRGf",
+  "tags": []
+}
