@@ -4,7 +4,7 @@ An automation system for small home-service businesses (plumbing, electrical and
 
 > **Status:** working prototype. It has been tested with simulated requests and test data. It is not yet used by a real business. See [Known limitations](#known-limitations).
 
-Demo video: coming soon.
+Demo videos (narrated in English): [web form booking](https://youtu.be/mSwLFcKig8E) and [AI chat booking](https://youtu.be/p-ANYAvVUVs). In the chat demo, the customer messages are simulated with a testing tool, because real WhatsApp messages need a published business account. The replies are real WhatsApp messages.
 
 ## What it does
 
